@@ -1,0 +1,30 @@
+# Python 虚拟环境（绝不上传，换电脑用脚本重建）
+venv/
+.venv/
+env/
+
+# 运行时缓存与临时文件
+temp/
+__pycache__/
+*.py[cod]
+*$py.class
+
+# 模型权重文件（体积太大，超出 GitHub 单文件 100MB 限制）
+checkpoints/*.pt
+checkpoints/*.pth
+checkpoints/*.safetensors
+checkpoints/*.onnx
+# 保留 checkpoints 空目录结构
+!checkpoints/.gitkeep
+
+# 本地生成的结果与测试图（按需忽略）
+*.dxf
+*.log
+目录树*.md
+目录树*.txt
+
+# 编辑器与系统文件
+.vscode/
+.idea/
+Thumbs.db
+.DS_Store
