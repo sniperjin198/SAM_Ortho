@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""
+r"""
 SAM 2.1 本地 Gradio 控制台（v12）
 - 第 0 阶段：点击原图自动按分块尺寸无损裁切测试块（修复 PIL LANCZOS）
 - 第 1 阶段（纯 GPU）：零重叠分块识别 + box_nms_thresh 去重 + 全局 id_offset 原样拼回 raw_label_map（记录切片边界 xs, ys）
