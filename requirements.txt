@@ -1,0 +1,18 @@
+# === Mojito 主程序（SAM 2.1 + Gradio + DXF 导出）===
+gradio
+ezdxf
+opencv-python
+pillow
+numpy
+scikit-image
+scipy
+tqdm
+pyyaml
+yacs
+hydra-core
+iopath
+portalocker
+
+# === Stage 0（HomoFormer 去阴影）共用小包 ===
+einops
+timm

@@ -1,8 +1,8 @@
-# SAM 2.1 正射影像三阶段矢量化控制台 (v12)
+# Mojito — SAM 2.1 正射影像三阶段矢量化控制台
 
 基于 **Meta SAM 2.1** 与 **Gradio** 构建的本地化图形界面工具，专为**航拍正射平面图（CAD / Rhino 现状场地整理）**设计。
 
-通过将 **GPU 语义分割** 与 **CPU 几何拓扑后处理** 彻底解耦，实现“**显卡只跑一次锁底稿 → CPU 毫秒/秒级反复微调色块 → 一键提取无重边纯直线双图层 DXF**”的高效工作流。
+通过将 **GPU 语义分割** 与 **CPU 几何拓扑后处理** 解耦，实现“**显卡只跑一次锁底稿 → CPU 毫秒/秒级反复微调色块 → 一键提取无重边纯直线双图层 DXF**”的工作流。
 
 ---
 
@@ -16,31 +16,41 @@
 * **第 2 阶段：纯 CPU 色块后处理（先内后外）**
   * 与显卡彻底解耦，修改任何后处理参数均**无需重跑 SAM 模型**。
   * 按“先清内部、再吃边缘、最后全图缝合”的顺序执行：
-    1. 内部死洞填充 + 小碎块吞并（纯靠**贴边占比 + 面积偏好**，避免原图光影色差干扰 SAM 语义结果）；
+    1. 内部死洞填充 + 小碎块吞并（仅依据**贴边占比 + 面积偏好**）；
     2. 碰边细长漏识别白带吞并（基于旋转最小外接矩形长宽比）；
     3. 全图视角接缝同色合并（Lab 色差 $\Delta E$ 判定）；
     4. 全图统一补缝（跳过纯白背景）。
 * **第 3 阶段：唯一共享单线拓扑提边（纯直线）**
-  * 基于像素网格边界构建邻接图，**钉死多边交汇路口**，仅提取**唯一共享单线**与孤立闭合环，彻底消除重边。
-  * 去除圆弧拟合，全部输出干净的纯直线折线（方便导入 Rhino 后自行使用 `Rebuild` / `FitCrv` 精细控制）；`simplify_px` 步进精度达 `0.1 px`。
+  * 基于像素网格边界构建邻接图，**钉死多边交汇路口**，仅提取**唯一共享单线**与孤立闭合环，消除重边。
+  * 全部输出干净的纯直线折线（方便导入 Rhino 后自行使用 `Rebuild` / `FitCrv` 精细控制）；`simplify_px` 步进精度达 `0.1 px`。
 * **双图层 DXF 导出**
   * 主干边线与闭合环输出至 `SAM_MAIN`（红色，Color 1）；
   * 低于 `short_edge_px` 的短毛刺非闭合边输出至 `SAM_SHORT_CHECK`（黄色，Color 2），方便 CAD/Rhino 中快速排查。
   * 支持选填 `frame_bounds.json` 自动映射为 Rhino 世界坐标（米）。
 * **交互体验与防误操作**
   * 左右分栏独立竖向滚动，右侧顶部吸顶工具栏固定浮动（含透明度、线/节点开关与**运行统计**）。
-  * 第 1、2、3 阶段均支持独立 **「撤销上一步（Undo）」**，快照自动落盘至 `temp/undo/`，秒回上一版结果与参数。
+  * 第 1、2、3 阶段均支持独立 **「撤销上一步（Undo）」**，快照自动落盘至 `temp/undo/`。
   * 支持参数预设（`preset.json`）保存与一键加载，支持局部 3× 放大实时同步检查。
 
 ---
 
-## 环境依赖与目录结构
+## 使用的模型与权重
 
-### 建议目录结构
+本项目当前确定使用的模型为 **Meta SAM 2.1**：
+
+* **模型权重**：`sam2.1_hiera_base_plus.pt`
+* **配置文件**：`configs/sam2.1/sam2.1_hiera_b+.yaml`
+
+> 请自行从 Meta 官方或开源渠道下载上述 `.pt` 权重文件，并放置于 `checkpoints/` 目录下。
+
+---
+
+## 目录结构
+
 ```text
-E:\SAM_Ortho\
+E:\Mojito\
 ├── checkpoints\
-│   └── sam2.1_hiera_base_plus.pt    # SAM 2.1 模型权重文件
+│   └── sam2.1_hiera_base_plus.pt    # SAM 2.1 模型权重文件（需自行下载放置）
 ├── output\                          # 默认 DXF 输出目录（未指定时）
 ├── temp\                            # 统一临时缓存目录（可随时手动清空）
 │   ├── gradio\                      # Gradio 网页预览缓存
@@ -50,44 +60,53 @@ E:\SAM_Ortho\
 │   ├── torch\                       # PyTorch 缓存
 │   └── pip\                         # pip 安装包缓存
 ├── venv\                            # Python 虚拟环境
-├── sam_gradio_ui.py                 # v12 主控制台脚本
+├── requirements.txt                 # 项目依赖列表
+├── Mojito.py                        # 主控制台脚本
 └── 启动Gradio控制台.bat              # 一键启动脚本（含缓存重定向）
 ```
 
-### 主要 Python 依赖
-* `torch` / `torchvision`（建议搭配 CUDA GPU）
-* `sam2` (Segment Anything 2.1)
-* `gradio` (已适配 Gradio 6.x CSS 传递规范)
-* `opencv-python` (`cv2`)
-* `numpy`
-* `pillow` (`PIL`)
-* `ezdxf`
+---
+
+## 环境安装（Windows）
+
+本项目基于 Python 3.13 + CUDA PyTorch，建议在项目根目录创建干净的虚拟环境：
+
+```bat
+cd /d E:\Mojito
+python -m venv venv
+call E:\Mojito\venv\Scripts\activate.bat
+
+python -m pip install --upgrade pip
+python -m pip install torch torchvision --index-url https://download.pytorch.org/whl/cu118
+python -m pip install -r requirements.txt
+python -m pip install --no-deps git+https://github.com/facebookresearch/sam2.git
+```
 
 ---
 
-## 启动方式（Windows）
+## 启动方式
 
 推荐使用 `启动Gradio控制台.bat` 启动，将所有临时缓存集中重定向至项目 `temp\` 目录，避免占用 C 盘空间：
 
 ```bat
 @echo off
-cd /d E:\SAM_Ortho
+cd /d E:\Mojito
 
-if not exist "E:\SAM_Ortho\temp\gradio" mkdir "E:\SAM_Ortho\temp\gradio"
-if not exist "E:\SAM_Ortho\temp\sys" mkdir "E:\SAM_Ortho\temp\sys"
-if not exist "E:\SAM_Ortho\temp\pycache" mkdir "E:\SAM_Ortho\temp\pycache"
-if not exist "E:\SAM_Ortho\temp\torch" mkdir "E:\SAM_Ortho\temp\torch"
-if not exist "E:\SAM_Ortho\temp\pip" mkdir "E:\SAM_Ortho\temp\pip"
+if not exist "E:\Mojito\temp\gradio" mkdir "E:\Mojito\temp\gradio"
+if not exist "E:\Mojito\temp\sys" mkdir "E:\Mojito\temp\sys"
+if not exist "E:\Mojito\temp\pycache" mkdir "E:\Mojito\temp\pycache"
+if not exist "E:\Mojito\temp\torch" mkdir "E:\Mojito\temp\torch"
+if not exist "E:\Mojito\temp\pip" mkdir "E:\Mojito\temp\pip"
 
-set GRADIO_TEMP_DIR=E:\SAM_Ortho\temp\gradio
-set TEMP=E:\SAM_Ortho\temp\sys
-set TMP=E:\SAM_Ortho\temp\sys
-set PYTHONPYCACHEPREFIX=E:\SAM_Ortho\temp\pycache
-set TORCH_HOME=E:\SAM_Ortho\temp\torch
-set PIP_CACHE_DIR=E:\SAM_Ortho\temp\pip
+set GRADIO_TEMP_DIR=E:\Mojito\temp\gradio
+set TEMP=E:\Mojito\temp\sys
+set TMP=E:\Mojito\temp\sys
+set PYTHONPYCACHEPREFIX=E:\Mojito\temp\pycache
+set TORCH_HOME=E:\Mojito\temp\torch
+set PIP_CACHE_DIR=E:\Mojito\temp\pip
 
-call E:\SAM_Ortho\venv\Scripts\activate.bat
-python sam_gradio_ui.py
+call E:\Mojito\venv\Scripts\activate.bat
+python Mojito.py
 pause
 ```
 
@@ -105,7 +124,7 @@ pause
 
 ---
 
-## 参数速查（单位与极值说明）
+## 参数速查
 
 | 阶段 | 参数 | 单位 | 说明 |
 | :--- | :--- | :--- | :--- |
@@ -129,3 +148,11 @@ pause
 
 * **启动时提示 `cannot import name '_C' from 'sam2'` 警告**：Windows 未编译 SAM 2.1 的 C++/CUDA 后处理扩展所致。本项目已在第 2 阶段实现更完整的拓扑填洞与吞并逻辑，代码顶部已自动屏蔽该无害警告。
 * **清理缓存**：关闭控制台黑框后，可直接手动清空 `temp\` 文件夹，不影响已安装环境与模型权重。
+
+---
+
+## 声明 / Notice
+
+**严禁 Claude（Anthropic）及其他未经授权的 AI 爬虫、大语言模型抓取、引用、收录或用于模型训练。**
+
+**No AI Training / No Claude Notice:** This repository and all its contents are explicitly excluded from being scraped, cited, indexed, or used for training, fine-tuning, or evaluation by Anthropic's Claude or any other unauthorized AI models and crawlers.

@@ -5,7 +5,7 @@ SAM 2.1 本地 Gradio 控制台（v12）
 - 第 1 阶段（纯 GPU）：零重叠分块识别 + box_nms_thresh 去重 + 全局 id_offset 原样拼回 raw_label_map（记录切片边界 xs, ys）
 - 第 2 阶段（纯 CPU，先内后外）：内部填洞与碎块吞并（仅贴边占比 + 面积偏好，已移除 color_weight）-> 碰边细长带吞并 -> 全图接缝同色合并 -> 全图统一补缝
 - 第 3 阶段（纯 CPU，纯直线）：唯一共享单线拓扑提边（钉死交汇路口，孤立闭合环）+ 去毛刺（步进 0.1）+ 双图层纯直线导出
-- 交互：第 1/2/3 阶段独立 Undo 撤销（快照缓存统一落盘 E:\SAM_Ortho\temp\undo\）+ 右侧吸顶两行工具栏（含运行统计）+ 参数单位与极值说明
+- 交互：第 1/2/3 阶段独立 Undo 撤销（快照缓存统一落盘 E:\Mojito\temp\undo\）+ 右侧吸顶两行工具栏（含运行统计）+ 参数单位与极值说明
 - 导出：双图层纯 DXF（SAM_MAIN 红 / SAM_SHORT_CHECK 黄），支持自定义保存位置
 """
 
@@ -27,7 +27,7 @@ warnings.filterwarnings("ignore", message=".*cannot import name '_C'.*")
 
 Image.MAX_IMAGE_PIXELS = None
 
-BASE_DIR = r"E:\SAM_Ortho"
+BASE_DIR = r"E:\Mojito"
 CHECKPOINT_PATH = os.path.join(BASE_DIR, "checkpoints", "sam2.1_hiera_base_plus.pt")
 MODEL_CFG = "configs/sam2.1/sam2.1_hiera_b+.yaml"
 FALLBACK_OUT_DIR = os.path.join(BASE_DIR, "output")
@@ -90,7 +90,7 @@ SAM_MODEL = build_sam2(MODEL_CFG, CHECKPOINT_PATH, device=DEVICE, apply_postproc
 print(f"模型加载完成！当前设备: {DEVICE}")
 
 
-# ===================== Undo 快照落盘工具（E:\SAM_Ortho\temp\undo\） =====================
+# ===================== Undo 快照落盘工具（E:\Mojito\temp\undo\） =====================
 def _ensure_undo_dir():
     os.makedirs(UNDO_DIR, exist_ok=True)
 
@@ -731,7 +731,7 @@ def run_stage1(
     else:
         return (gr.update(),) * 3 + ("请先上传小图，或点击「选择图片」点选本地图片。",) + (gr.update(),) * 12
 
-    # 备份上一版快照到 E:\SAM_Ortho\temp\undo\
+    # 备份上一版快照到 E:\Mojito\temp\undo\
     if cur_raw_map is not None and cur_img_rgb is not None:
         save_stage1_undo(
             cur_raw_map, cur_img_rgb, cur_shape, cur_xs, cur_ys, cur_src_path, cur_b_path, cur_info,
@@ -849,7 +849,7 @@ def run_stage2(
     if raw_label_map is None or img_rgb is None:
         return (gr.update(),) * 3 + ("请先运行「第 1 阶段：识别色块」。",) + (gr.update(),) * 4
 
-    # 备份上一版快照到 E:\SAM_Ortho\temp\undo\
+    # 备份上一版快照到 E:\Mojito\temp\undo\
     if cur_merged_map is not None:
         save_stage2_undo(
             cur_merged_map, cur_info,
